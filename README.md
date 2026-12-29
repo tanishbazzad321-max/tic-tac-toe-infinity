@@ -213,7 +213,11 @@ Outputs:
 - **APK (Direct Install):** `android/app/build/outputs/apk/release/app-release.apk`
 - **AAB (Google Play):** `android/app/build/outputs/bundle/release/app-release.aab`
 
-> Check the **GitHub Releases** tab on this repository (or the build artifacts produced locally) for the compiled `app-release.apk` and `app-release.aab`.
+### Direct Downloads (`arm64-v8a` + `armeabi-v7a`, Signed)
+
+- **[Download APK — `TicTacToeInfinity-v1.0.0.apk` (50.2 MB)](https://github.com/tanishbazzad321-max/tic-tac-toe-infinity/raw/releases/TicTacToeInfinity-v1.0.0.apk)** — direct Android install
+- **[Download AAB — `TicTacToeInfinity-v1.0.0.aab` (38.5 MB)](https://github.com/tanishbazzad321-max/tic-tac-toe-infinity/raw/releases/TicTacToeInfinity-v1.0.0.aab)** — Google Play App Bundle
+- [View Release `v1.0.0` Notes & SHA-256 Checksums](https://github.com/tanishbazzad321-max/tic-tac-toe-infinity/releases/tag/v1.0.0)
 
 ---
 
