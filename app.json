@@ -1,0 +1,67 @@
+{
+  "expo": {
+    "name": "Tic Tac Toe Infinity",
+    "slug": "tic-tac-toe-infinity",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "tictactoeinfinity",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/images/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#EBF4FF"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.tanishbazzad.tictactoeinfinity",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.tanishbazzad.tictactoeinfinity",
+      "versionCode": 1,
+      "edgeToEdgeEnabled": true,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "backgroundColor": "#0B1120"
+      },
+      "permissions": [
+        "android.permission.VIBRATE",
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE"
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/images/favicon.png",
+      "name": "Tic Tac Toe Infinity",
+      "shortName": "TTT Infinity",
+      "themeColor": "#0B1120",
+      "backgroundColor": "#EBF4FF"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#EBF4FF",
+          "dark": {
+            "backgroundColor": "#05070E"
+          }
+        }
+      ],
+      "expo-font",
+      "expo-audio"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

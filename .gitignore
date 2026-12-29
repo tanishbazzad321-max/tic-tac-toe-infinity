@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native build outputs & caches
+android/
+ios/
+*.apk
+*.aab
+*.ipa
+*.orig.*
+
+# Keystores & secrets (NEVER commit!)
+*.jks
+*.p8
+*.p12
+*.key
+*.keystore
+*.mobileprovision
+.env
+.env.local
+.env*.local
+signing.properties
+
+# Logs & OS
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.DS_Store
+Thumbs.db
+coverage/
