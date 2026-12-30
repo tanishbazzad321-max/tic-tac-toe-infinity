@@ -14,6 +14,8 @@ interface ResultOverlayProps {
   opponent: OpponentType;
   moveCount: number;
   xpEarned: number;
+  coinsEarned: number;
+  stakeDelta: number;
   onRematch: () => void;
   onHome: () => void;
   onChangeSetup: () => void;
@@ -26,6 +28,8 @@ export function ResultOverlay({
   opponent,
   moveCount,
   xpEarned,
+  coinsEarned,
+  stakeDelta,
   onRematch,
   onHome,
   onChangeSetup,
@@ -36,20 +40,22 @@ export function ResultOverlay({
   const isWin = winner !== null;
   const accent = winner === 'X' ? theme.accentX : winner === 'O' ? theme.accentO : theme.fadeWarning;
   const headline = !isWin
-    ? 'It’s a Draw!'
+    ? 'Draw'
     : opponent === 'ai'
       ? winner === 'X'
-        ? 'Victory!'
-        : 'AI Wins!'
-      : `Player ${winner} Wins!`;
+        ? 'Victory'
+        : 'AI Wins'
+      : `Player ${winner} Wins`;
 
   const subline = !isWin
     ? drawReason === 'turn_cap'
       ? `Turn cap reached after ${moveCount} moves`
       : drawReason === 'mutual_agreement'
-        ? 'Draw accepted by mutual agreement'
-        : 'Board full — perfectly matched!'
-    : `Won in ${moveCount} crisp moves`;
+        ? 'Mutual draw accepted'
+        : 'Board full — evenly matched'
+    : `Completed in ${moveCount} moves`;
+
+  const totalCoinChange = coinsEarned + stakeDelta;
 
   return (
     <Animated.View
@@ -62,12 +68,11 @@ export function ResultOverlay({
       >
         <GlassCard
           elevated
-          radius={30}
+          radius={28}
           borderColor={accent}
-          glowColor={accent}
           contentStyle={styles.card}
         >
-          <View style={[styles.iconOrb, { backgroundColor: `${accent}24`, borderColor: accent }]}>
+          <View style={[styles.iconOrb, { backgroundColor: `${accent}1F`, borderColor: accent }]}>
             <Ionicons
               name={isWin ? (opponent === 'ai' && winner === 'O' ? 'hardware-chip' : 'trophy') : 'git-compare'}
               size={34}
@@ -78,20 +83,25 @@ export function ResultOverlay({
           <Text style={[styles.headline, { color: theme.textPrimary }]}>{headline}</Text>
           <Text style={[styles.subline, { color: theme.textSecondary }]}>{subline}</Text>
 
-          <View
-            style={[
-              styles.xpPill,
-              {
-                backgroundColor: theme.glassTile,
-                borderColor: theme.glassBorder,
-              },
-            ]}
-          >
-            <Ionicons name="sparkles" size={14} color={theme.fadeWarning} />
-            <Text style={[styles.xpText, { color: theme.textPrimary }]}>
-              {xpEarned > 0 ? `+${xpEarned} XP earned` : 'Under 4 moves · 0 XP'}
-            </Text>
+          <View style={styles.rewardsRow}>
+            <View style={[styles.rewardPill, { backgroundColor: theme.glassTile, borderColor: theme.glassBorder }]}>
+              <Ionicons name="sparkles" size={13} color={theme.accentPrimary} />
+              <Text style={[styles.rewardText, { color: theme.textPrimary }]}>
+                +{xpEarned} XP
+              </Text>
+            </View>
+            <View style={[styles.rewardPill, { backgroundColor: theme.coinSoft, borderColor: `${theme.coinColor}55` }]}>
+              <Ionicons name="ellipse" size={11} color={theme.coinColor} />
+              <Text style={[styles.rewardText, { color: totalCoinChange >= 0 ? theme.coinColor : theme.danger }]}>
+                {totalCoinChange >= 0 ? `+${totalCoinChange}` : `${totalCoinChange}`} Coins
+              </Text>
+            </View>
           </View>
+          {stakeDelta !== 0 ? (
+            <Text style={[styles.stakeNote, { color: stakeDelta > 0 ? theme.success : theme.danger }]}>
+              {stakeDelta > 0 ? `Stake won: +${stakeDelta} bonus coins` : `Stake lost: ${stakeDelta} coins`}
+            </Text>
+          ) : null}
 
           <View style={styles.actions}>
             <GlassButton
@@ -103,19 +113,8 @@ export function ResultOverlay({
               onPress={onRematch}
             />
             <View style={styles.secondaryRow}>
-              <GlassButton
-                label="Setup"
-                icon="options-outline"
-                style={{ flex: 1 }}
-                onPress={onChangeSetup}
-              />
-              <GlassButton
-                testID="result-home-btn"
-                label="Home"
-                icon="home-outline"
-                style={{ flex: 1 }}
-                onPress={onHome}
-              />
+              <GlassButton label="Setup" icon="options-outline" style={{ flex: 1 }} onPress={onChangeSetup} />
+              <GlassButton testID="result-home-btn" label="Home" icon="home-outline" style={{ flex: 1 }} onPress={onHome} />
             </View>
           </View>
         </GlassCard>
@@ -125,64 +124,16 @@ export function ResultOverlay({
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-    zIndex: 40,
-  },
-  wrap: {
-    width: '100%',
-    maxWidth: 340,
-  },
-  card: {
-    padding: 24,
-    alignItems: 'center',
-    gap: 10,
-  },
-  iconOrb: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
-  headline: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 28,
-    letterSpacing: -0.5,
-    textAlign: 'center',
-  },
-  subline: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 13.5,
-    textAlign: 'center',
-  },
-  xpPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 99,
-    borderWidth: 1,
-    marginVertical: 4,
-  },
-  xpText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 12.5,
-    fontVariant: ['tabular-nums'],
-  },
-  actions: {
-    width: '100%',
-    gap: 10,
-    marginTop: 6,
-  },
-  secondaryRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
+  overlay: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', padding: 24, zIndex: 40 },
+  wrap: { width: '100%', maxWidth: 340 },
+  card: { padding: 24, alignItems: 'center', gap: 10 },
+  iconOrb: { width: 72, height: 72, borderRadius: 36, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  headline: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 28, letterSpacing: -0.5, textAlign: 'center' },
+  subline: { fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13.5, textAlign: 'center' },
+  rewardsRow: { flexDirection: 'row', gap: 8, marginTop: 4 },
+  rewardPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 13, paddingVertical: 7, borderRadius: 99, borderWidth: 1 },
+  rewardText: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 12.5, fontVariant: ['tabular-nums'] },
+  stakeNote: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11.5 },
+  actions: { width: '100%', gap: 10, marginTop: 6 },
+  secondaryRow: { flexDirection: 'row', gap: 10 },
 });

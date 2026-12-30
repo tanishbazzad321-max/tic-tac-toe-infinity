@@ -15,11 +15,14 @@ interface GameSetupSheetProps {
   initialSize: BoardSize;
   initialOpponent: OpponentType;
   initialDifficulty: AiDifficulty;
+  initialStake?: number;
+  availableCoins?: number;
   onLaunch: (config: {
     mode: GameMode;
     size: BoardSize;
     opponent: OpponentType;
     difficulty: AiDifficulty;
+    stake: number;
   }) => void;
 }
 
@@ -96,6 +99,8 @@ export function GameSetupSheet({
   initialSize,
   initialOpponent,
   initialDifficulty,
+  initialStake = 0,
+  availableCoins = 0,
   onLaunch,
 }: GameSetupSheetProps) {
   const { theme } = useTheme();
@@ -103,6 +108,7 @@ export function GameSetupSheet({
   const [size, setSize] = useState<BoardSize>(initialSize);
   const [opponent, setOpponent] = useState<OpponentType>(initialOpponent);
   const [difficulty, setDifficulty] = useState<AiDifficulty>(initialDifficulty);
+  const [stake, setStake] = useState<number>(initialStake);
 
   useEffect(() => {
     if (visible) {
@@ -110,8 +116,9 @@ export function GameSetupSheet({
       setSize(initialMode === 'classic' ? 3 : initialSize);
       setOpponent(initialOpponent);
       setDifficulty(initialDifficulty);
+      setStake(initialStake <= availableCoins ? initialStake : 0);
     }
-  }, [visible, initialMode, initialSize, initialOpponent, initialDifficulty]);
+  }, [visible, initialMode, initialSize, initialOpponent, initialDifficulty, initialStake, availableCoins]);
 
   const effectiveSize: BoardSize = mode === 'classic' ? 3 : size;
   const ruleLine = getRuleSummary(mode, effectiveSize);
@@ -175,36 +182,58 @@ export function GameSetupSheet({
           <PillOption
             active={opponent === 'online'}
             icon="globe-outline"
-            label="Online"
+            label="Rooms"
             onPress={() => setOpponent('online')}
           />
         </View>
       </View>
 
       {opponent === 'ai' ? (
-        <View style={styles.section}>
-          <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>AI DIFFICULTY</Text>
-          <View style={styles.row}>
-            <PillOption
-              active={difficulty === 'easy'}
-              label="Easy"
-              sublabel="Casual"
-              onPress={() => setDifficulty('easy')}
-            />
-            <PillOption
-              active={difficulty === 'medium'}
-              label="Medium"
-              sublabel="Tactical"
-              onPress={() => setDifficulty('medium')}
-            />
-            <PillOption
-              active={difficulty === 'hard'}
-              label="Hard"
-              sublabel="Unbeatable"
-              onPress={() => setDifficulty('hard')}
-            />
+        <>
+          <View style={styles.section}>
+            <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>AI DIFFICULTY</Text>
+            <View style={styles.row}>
+              <PillOption active={difficulty === 'easy'} label="Easy" sublabel="+20 Coins" onPress={() => setDifficulty('easy')} />
+              <PillOption active={difficulty === 'medium'} label="Medium" sublabel="+40 Coins" onPress={() => setDifficulty('medium')} />
+              <PillOption active={difficulty === 'hard'} label="Hard" sublabel="Unbeatable" onPress={() => setDifficulty('hard')} />
+            </View>
           </View>
-        </View>
+
+          <View style={styles.section}>
+            <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>
+              COIN STAKE (OPTIONAL · BALANCE: {availableCoins})
+            </Text>
+            <View style={styles.row}>
+              {[0, 25, 50, 100].map((amt) => {
+                const disabled = amt > availableCoins;
+                return (
+                  <Pressable
+                    key={amt}
+                    disabled={disabled}
+                    onPress={() => {
+                      triggerSelection();
+                      setStake(amt);
+                    }}
+                    style={[
+                      styles.pill,
+                      {
+                        backgroundColor: stake === amt ? theme.coinSoft : theme.glassTile,
+                        borderColor: stake === amt ? theme.coinColor : theme.glassBorder,
+                        opacity: disabled ? 0.38 : 1,
+                        minHeight: 42,
+                        paddingVertical: 8,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.pillLabel, { color: stake === amt ? theme.coinColor : theme.textPrimary }]}>
+                      {amt === 0 ? 'Free' : `${amt}`}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        </>
       ) : null}
 
       {/* 1-line live rule preview */}
@@ -223,13 +252,13 @@ export function GameSetupSheet({
 
       <GlassButton
         testID="start-match-btn"
-        label={opponent === 'online' ? 'Open Online Hub' : 'Start Match'}
+        label={opponent === 'online' ? 'Open Rooms Lobby' : stake > 0 ? `Play for ${stake * 2} Pot` : 'Start Match'}
         variant="primary"
         icon={opponent === 'online' ? 'globe-outline' : 'play'}
         fullWidth
         onPress={() => {
           onClose();
-          onLaunch({ mode, size: effectiveSize, opponent, difficulty });
+          onLaunch({ mode, size: effectiveSize, opponent, difficulty, stake: opponent === 'ai' ? stake : 0 });
         }}
       />
     </GlassSheet>

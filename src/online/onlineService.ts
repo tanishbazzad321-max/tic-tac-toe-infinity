@@ -18,14 +18,55 @@ export interface ServiceResult<T> {
   error?: string;
 }
 
-export async function createPrivateRoom(
-  mode: GameMode,
-  size: BoardSize
-): Promise<ServiceResult<OnlineRoom>> {
+function mapRoomRow(data: Record<string, unknown>): OnlineRoom {
+  return {
+    id: String(data.id),
+    code: String(data.code),
+    roomName: String(data.room_name ?? 'Custom Room'),
+    isPublic: Boolean(data.is_public ?? true),
+    coinStake: Number(data.coin_stake ?? 0),
+    hostUid: String(data.host_uid),
+    guestUid: data.guest_uid ? String(data.guest_uid) : null,
+    mode: (data.mode === 'classic' ? 'classic' : 'infinite') as GameMode,
+    size: (Number(data.size) === 5 ? 5 : Number(data.size) === 7 ? 7 : 3) as BoardSize,
+    status: (data.status as OnlineRoom['status']) ?? 'waiting',
+    matchId: data.match_id ? String(data.match_id) : null,
+    expiresAt: String(data.expires_at ?? ''),
+  };
+}
+
+export async function listOpenRooms(): Promise<ServiceResult<OnlineRoom[]>> {
+  if (!isSupabaseConfigured()) {
+    return { ok: true, data: [] };
+  }
+  const client = getSupabaseClient();
+  if (!client) return { ok: true, data: [] };
+
+  const { data, error } = await client
+    .from('online_rooms')
+    .select('*')
+    .eq('status', 'waiting')
+    .eq('is_public', true)
+    .order('created_at', { ascending: false })
+    .limit(20);
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+  return { ok: true, data: (data ?? []).map((r) => mapRoomRow(r as Record<string, unknown>)) };
+}
+
+export async function createCustomRoom(params: {
+  roomName: string;
+  mode: GameMode;
+  size: BoardSize;
+  coinStake: number;
+  isPublic: boolean;
+}): Promise<ServiceResult<OnlineRoom>> {
   if (!isSupabaseConfigured()) {
     return {
       ok: false,
-      error: 'Online backend not configured. Add EXPO_PUBLIC_SUPABASE_URL & ANON_KEY to enable live rooms.',
+      error: 'Online backend not configured yet. Add EXPO_PUBLIC_SUPABASE_URL & EXPO_PUBLIC_SUPABASE_ANON_KEY to host live rooms.',
     };
   }
   const client = getSupabaseClient();
@@ -36,15 +77,17 @@ export async function createPrivateRoom(
 
   const code = generateRoomCode();
   const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-  const initialState = createInitialState({ mode, size });
 
   const { data, error } = await client
     .from('online_rooms')
     .insert({
       code,
+      room_name: params.roomName.trim().slice(0, 26) || 'Custom Room',
+      is_public: params.isPublic,
+      coin_stake: Math.max(0, Math.floor(params.coinStake)),
       host_uid: uid,
-      mode,
-      size,
+      mode: params.mode,
+      size: params.size,
       status: 'waiting',
       expires_at: expiresAt,
     })
@@ -54,24 +97,7 @@ export async function createPrivateRoom(
   if (error || !data) {
     return { ok: false, error: error?.message ?? 'Failed to create room.' };
   }
-
-  // Pre-seed match row once guest joins via Edge Function or host RPC
-  void initialState;
-
-  return {
-    ok: true,
-    data: {
-      id: data.id,
-      code: data.code,
-      hostUid: data.host_uid,
-      guestUid: data.guest_uid,
-      mode: data.mode,
-      size: data.size,
-      status: data.status,
-      matchId: data.match_id,
-      expiresAt: data.expires_at,
-    },
-  };
+  return { ok: true, data: mapRoomRow(data as Record<string, unknown>) };
 }
 
 export async function joinRoomByCode(rawCode: string): Promise<ServiceResult<OnlineRoom>> {
@@ -82,7 +108,7 @@ export async function joinRoomByCode(rawCode: string): Promise<ServiceResult<Onl
   if (!isSupabaseConfigured()) {
     return {
       ok: false,
-      error: 'Online backend not configured. Offline modes remain 100% playable.',
+      error: 'Online backend not configured. Offline modes & Coin Stake AI matches remain 100% playable!',
     };
   }
   const client = getSupabaseClient();
@@ -99,7 +125,7 @@ export async function joinRoomByCode(rawCode: string): Promise<ServiceResult<Onl
     .single();
 
   if (findErr || !room) {
-    return { ok: false, error: 'Room not found or already in progress.' };
+    return { ok: false, error: 'Room not found or already started.' };
   }
 
   const initialState = createInitialState({ mode: room.mode, size: room.size });
@@ -111,6 +137,7 @@ export async function joinRoomByCode(rawCode: string): Promise<ServiceResult<Onl
       room_id: room.id,
       player_x_uid: room.host_uid,
       player_o_uid: uid,
+      coin_stake: room.coin_stake ?? 0,
       state: initialState,
       move_seq: 0,
       turn_deadline: deadline,
@@ -133,30 +160,18 @@ export async function joinRoomByCode(rawCode: string): Promise<ServiceResult<Onl
     return { ok: false, error: updErr?.message ?? 'Failed to join room.' };
   }
 
-  return {
-    ok: true,
-    data: {
-      id: updated.id,
-      code: updated.code,
-      hostUid: updated.host_uid,
-      guestUid: updated.guest_uid,
-      mode: updated.mode,
-      size: updated.size,
-      status: updated.status,
-      matchId: updated.match_id,
-      expiresAt: updated.expires_at,
-    },
-  };
+  return { ok: true, data: mapRoomRow(updated as Record<string, unknown>) };
 }
 
 export async function enqueueQuickMatch(
   mode: GameMode,
-  size: BoardSize
+  size: BoardSize,
+  coinStake: number
 ): Promise<ServiceResult<{ queueId: string; status: 'queued' | 'matched' }>> {
   if (!isSupabaseConfigured()) {
     return {
       ok: false,
-      error: 'Online backend not configured. Local 2P and Unbeatable AI work 100% offline!',
+      error: 'Configure Supabase env vars to enable Quick Match, or play Stake Matches vs AI below!',
     };
   }
   const client = getSupabaseClient();
@@ -168,7 +183,7 @@ export async function enqueueQuickMatch(
   const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
   const { data, error } = await client
     .from('matchmaking_queue')
-    .insert({ player_uid: uid, mode, size, expires_at: expiresAt })
+    .insert({ player_uid: uid, mode, size, coin_stake: coinStake, expires_at: expiresAt })
     .select('id')
     .single();
 
@@ -176,20 +191,6 @@ export async function enqueueQuickMatch(
     return { ok: false, error: error?.message ?? 'Matchmaking failed.' };
   }
   return { ok: true, data: { queueId: data.id, status: 'queued' } };
-}
-
-export async function submitOnlineMove(
-  matchId: string,
-  cellIndex: number,
-  expectedSeq: number
-): Promise<ServiceResult<unknown>> {
-  const client = getSupabaseClient();
-  if (!client) return { ok: false, error: 'Offline' };
-  const { data, error } = await client.functions.invoke('submit-move', {
-    body: { matchId, cellIndex, expectedSeq },
-  });
-  if (error) return { ok: false, error: error.message };
-  return { ok: true, data };
 }
 
 export async function sendQuickEmote(

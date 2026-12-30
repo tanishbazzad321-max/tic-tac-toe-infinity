@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AmbientBackdrop } from '@/components/glass/AmbientBackdrop';
 import { AvatarBadge } from '@/components/glass/AvatarBadge';
+import { CoinPill } from '@/components/glass/CoinPill';
 import { GlassButton } from '@/components/glass/GlassButton';
 import { GlassCard } from '@/components/glass/GlassCard';
 import { ProgressRing } from '@/components/glass/ProgressRing';
@@ -60,7 +61,11 @@ export function ProfileScreen() {
           },
         ]}
       >
-        <ScreenHeader title="Profile" subtitle={`Local Player · ${save.profile.playerTag}`} />
+        <ScreenHeader
+          title="Profile"
+          subtitle={`Local Player · ${save.profile.playerTag}`}
+          right={<CoinPill coins={save.coins} />}
+        />
 
         {/* Identity Card */}
         <GlassCard elevated radius={26} contentStyle={styles.identityCard}>
@@ -90,7 +95,7 @@ export function ProfileScreen() {
               <GlassButton label="Save" compact variant="primary" onPress={handleSaveNickname} />
             </View>
             <Text style={[styles.tagText, { color: theme.textMuted }]}>
-              Tag {save.profile.playerTag} · Stored locally on device
+              Tag {save.profile.playerTag} · Total Coins Earned: {save.stats.totalCoinsEarned.toLocaleString()}
             </Text>
           </View>
         </GlassCard>
@@ -102,7 +107,9 @@ export function ProfileScreen() {
             { label: 'Win Rate', value: `${winRate}%` },
             { label: 'W / L / D', value: `${save.stats.totalWins}/${save.stats.totalLosses}/${save.stats.draws}` },
             { label: 'Best Streak', value: String(save.stats.bestStreak) },
-            { label: 'AI Hard Wins', value: String(save.stats.aiHardWins) },
+            { label: 'Medium AI Wins', value: String(save.stats.aiMediumWins) },
+            { label: 'Hard 7×7 Wins', value: String(save.stats.aiHard7Wins) },
+            { label: 'Hard 5×5 Wins', value: String(save.stats.aiHard5Wins) },
             { label: 'Total Fades', value: String(save.stats.fadesTriggered) },
           ].map((stat) => (
             <GlassCard key={stat.label} radius={18} style={{ width: '48.2%' }} contentStyle={styles.statCard}>

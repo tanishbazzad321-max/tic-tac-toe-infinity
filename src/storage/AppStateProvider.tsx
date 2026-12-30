@@ -4,6 +4,7 @@ import { soundManager } from '@/audio/soundManager';
 import {
   AvatarId,
   BoardStyleId,
+  CosmeticItem,
   FrameId,
   MarkStyleId,
   SoundPackId,
@@ -12,13 +13,15 @@ import {
 import { LocaleCode } from '@/config/i18n';
 import { AnimationIntensity, ThemeProvider } from '@/theme/ThemeProvider';
 import { ThemeId } from '@/theme/tokens';
-import { importSaveCode, exportSaveCode } from './backupCodec';
+import { exportSaveCode, importSaveCode } from './backupCodec';
 import { kvStore, readJson, writeJson } from './mmkv';
 import {
   claimChallengeReward,
   createDefaultSaveData,
   ensureCurrentBuckets,
+  normalizeSaveData,
   ProgressionOutcome,
+  purchaseCosmeticWithCoins,
   recordCompletedMatch,
 } from './progression';
 import { GameDefaults, MatchCompletionInput, SaveDataV1 } from './types';
@@ -56,7 +59,8 @@ interface AppStateContextValue {
     defaults?: Partial<GameDefaults>;
   }) => void;
   completeMatch: (input: MatchCompletionInput) => ProgressionOutcome;
-  claimChallenge: (cadence: 'daily' | 'weekly', challengeId: string) => number;
+  claimChallenge: (cadence: 'daily' | 'weekly', challengeId: string) => { xp: number; coins: number };
+  buyCosmetic: (item: CosmeticItem) => { ok: true } | { ok: false; error: string };
   exportCode: () => string;
   importCode: (code: string) => { ok: true } | { ok: false; error: string };
   resetAllData: () => void;
@@ -67,7 +71,7 @@ const AppStateContext = createContext<AppStateContextValue | null>(null);
 function loadInitialSave(): SaveDataV1 {
   const existing = readJson<SaveDataV1>(SAVE_KEY);
   if (existing && existing.schemaVersion === 1 && existing.profile && existing.stats) {
-    return ensureCurrentBuckets(existing);
+    return ensureCurrentBuckets(normalizeSaveData(existing));
   }
   const fresh = createDefaultSaveData();
   writeJson(SAVE_KEY, fresh);
@@ -107,9 +111,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     (toast: Omit<ToastItem, 'id'>) => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       setToasts((prev) => [...prev.slice(-2), { ...toast, id }]);
-      setTimeout(() => {
-        dismissToast(id);
-      }, 3400);
+      setTimeout(() => dismissToast(id), 3400);
     },
     [dismissToast]
   );
@@ -143,10 +145,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       soundPack?: SoundPackId;
       winEffect?: WinEffectId;
     }) => {
-      persist((prev) => ({
-        ...prev,
-        equipped: { ...prev.equipped, ...partial },
-      }));
+      persist((prev) => ({ ...prev, equipped: { ...prev.equipped, ...partial } }));
     },
     [persist]
   );
@@ -180,6 +179,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       let result: ProgressionOutcome = {
         save,
         xpEarned: 0,
+        coinsEarned: 0,
+        stakeDelta: 0,
         newlyUnlocked: [],
         leveledUpTo: null,
       };
@@ -190,18 +191,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       });
       if (result.newlyUnlocked.length > 0) {
         soundManager.play('unlock');
-        for (const ach of result.newlyUnlocked.slice(0, 2)) {
-          pushToast({
-            title: `Unlocked: ${ach.title}`,
-            subtitle: `+${ach.xpReward} XP · ${ach.description}`,
-            tone: 'reward',
-          });
-        }
-      }
-      if (result.leveledUpTo !== null) {
+        const ach = result.newlyUnlocked[result.newlyUnlocked.length - 1];
+        pushToast({
+          title: `Badge: ${ach.title}`,
+          subtitle: `+${ach.xpReward} XP · +${ach.coinReward} Coins`,
+          tone: 'reward',
+        });
+      } else if (result.leveledUpTo !== null) {
         pushToast({
           title: `Level ${result.leveledUpTo} Reached!`,
-          subtitle: 'New free cosmetics may now be unlocked.',
+          subtitle: 'Check Vault for new unlocked gear.',
           tone: 'success',
         });
       }
@@ -211,27 +210,53 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   );
 
   const claimChallenge = useCallback(
-    (cadence: 'daily' | 'weekly', challengeId: string): number => {
-      let claimed = 0;
+    (cadence: 'daily' | 'weekly', challengeId: string): { xp: number; coins: number } => {
+      let xp = 0;
+      let coins = 0;
       let leveledUpTo: number | null = null;
       setSave((prev) => {
         const res = claimChallengeReward(prev, cadence, challengeId);
-        claimed = res.claimedXp;
+        xp = res.claimedXp;
+        coins = res.claimedCoins;
         leveledUpTo = res.leveledUpTo;
-        if (claimed > 0) {
-          writeJson(SAVE_KEY, res.save);
-        }
+        if (xp > 0 || coins > 0) writeJson(SAVE_KEY, res.save);
         return res.save;
       });
-      if (claimed > 0) {
+      if (xp > 0 || coins > 0) {
         soundManager.play('unlock');
         pushToast({
-          title: `Reward Claimed: +${claimed} XP`,
-          subtitle: leveledUpTo ? `Level ${leveledUpTo} reached!` : 'Keep playing to unlock more cosmetics.',
+          title: `Claimed +${coins} Coins & +${xp} XP`,
+          subtitle: leveledUpTo ? `Level ${leveledUpTo} reached!` : 'Spend coins in the Vault or Stake Rooms!',
           tone: 'reward',
         });
       }
-      return claimed;
+      return { xp, coins };
+    },
+    [pushToast]
+  );
+
+  const buyCosmetic = useCallback(
+    (item: CosmeticItem): { ok: true } | { ok: false; error: string } => {
+      let outcome: { ok: true } | { ok: false; error: string } = { ok: false, error: 'Unavailable' };
+      setSave((prev) => {
+        const res = purchaseCosmeticWithCoins(prev, item);
+        if (!res.ok) {
+          outcome = res;
+          return prev;
+        }
+        writeJson(SAVE_KEY, res.save);
+        outcome = { ok: true };
+        return res.save;
+      });
+      if (outcome.ok) {
+        soundManager.play('unlock');
+        pushToast({
+          title: `Unlocked ${item.name}`,
+          subtitle: `Equipped from the Vault · ${item.rarity.toUpperCase()}`,
+          tone: 'success',
+        });
+      }
+      return outcome;
     },
     [pushToast]
   );
@@ -242,14 +267,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     (code: string): { ok: true } | { ok: false; error: string } => {
       const res = importSaveCode(code);
       if (!res.ok) return res;
-      const hydrated = ensureCurrentBuckets(res.data);
+      const hydrated = ensureCurrentBuckets(normalizeSaveData(res.data));
       writeJson(SAVE_KEY, hydrated);
       setSave(hydrated);
-      pushToast({
-        title: 'Save Restored',
-        subtitle: `Welcome back, ${hydrated.profile.nickname}!`,
-        tone: 'success',
-      });
+      pushToast({ title: 'Save Restored', subtitle: `Welcome back, ${hydrated.profile.nickname}!`, tone: 'success' });
       return { ok: true };
     },
     [pushToast]
@@ -261,11 +282,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     fresh.hasSeenIntro = true;
     writeJson(SAVE_KEY, fresh);
     setSave(fresh);
-    pushToast({
-      title: 'All Data Reset',
-      subtitle: 'Fresh local profile created.',
-      tone: 'info',
-    });
+    pushToast({ title: 'All Data Reset', subtitle: 'Fresh profile with 150 starter Coins.', tone: 'info' });
   }, [pushToast]);
 
   const value = useMemo<AppStateContextValue>(
@@ -280,25 +297,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       updateSettings,
       completeMatch,
       claimChallenge,
+      buyCosmetic,
       exportCode,
       importCode,
       resetAllData,
     }),
-    [
-      save,
-      toasts,
-      pushToast,
-      dismissToast,
-      markIntroSeen,
-      updateProfile,
-      updateEquipped,
-      updateSettings,
-      completeMatch,
-      claimChallenge,
-      exportCode,
-      importCode,
-      resetAllData,
-    ]
+    [save, toasts, pushToast, dismissToast, markIntroSeen, updateProfile, updateEquipped, updateSettings, completeMatch, claimChallenge, buyCosmetic, exportCode, importCode, resetAllData]
   );
 
   return (
@@ -319,8 +323,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
 export function useAppState(): AppStateContextValue {
   const ctx = useContext(AppStateContext);
-  if (!ctx) {
-    throw new Error('useAppState must be used inside AppStateProvider');
-  }
+  if (!ctx) throw new Error('useAppState must be used inside AppStateProvider');
   return ctx;
 }

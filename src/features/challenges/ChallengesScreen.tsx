@@ -3,11 +3,12 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AmbientBackdrop } from '@/components/glass/AmbientBackdrop';
+import { CoinPill } from '@/components/glass/CoinPill';
 import { GlassButton } from '@/components/glass/GlassButton';
 import { GlassCard } from '@/components/glass/GlassCard';
 import { ProgressRing } from '@/components/glass/ProgressRing';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { ACHIEVEMENTS, AchievementCategory } from '@/config/achievements';
+import { ACHIEVEMENTS, AchievementTier } from '@/config/achievements';
 import { useAppState } from '@/storage/AppStateProvider';
 import {
   getDailyResetCountdown,
@@ -18,23 +19,88 @@ import {
 import { getAchievementProgressValue } from '@/storage/progression';
 import { useTheme } from '@/theme/ThemeProvider';
 
-const CATS: { id: 'all' | AchievementCategory; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'gameplay', label: 'Core' },
-  { id: 'infinite', label: 'Infinite' },
-  { id: 'ai', label: 'AI' },
-  { id: 'collection', label: 'Meta' },
+const TIER_COLORS: Record<AchievementTier, string> = {
+  low: '#34D399',
+  medium: '#38BDF8',
+  high: '#A78BFA',
+  extreme: '#F59E0B',
+};
+
+const TIER_FILTERS: { id: 'all' | AchievementTier; label: string }[] = [
+  { id: 'all', label: 'All (32)' },
+  { id: 'low', label: 'Low' },
+  { id: 'medium', label: 'Medium' },
+  { id: 'high', label: 'High' },
+  { id: 'extreme', label: 'Extreme' },
 ];
 
 export function ChallengesScreen() {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const { save, claimChallenge } = useAppState();
-  const [cat, setCat] = useState<'all' | AchievementCategory>('all');
+  const [tier, setTier] = useState<'all' | AchievementTier>('all');
 
   const dailies = getSeededDailyChallenges(save.dailyBucket.periodKey);
   const weeklies = getSeededWeeklyChallenges(save.weeklyBucket.periodKey);
-  const filteredAch = ACHIEVEMENTS.filter((a) => cat === 'all' || a.category === cat);
+  const filteredAch = ACHIEVEMENTS.filter((a) => tier === 'all' || a.tier === tier);
+
+  const renderChallengeCard = (
+    cadence: 'daily' | 'weekly',
+    ch: ReturnType<typeof getSeededDailyChallenges>[number]
+  ) => {
+    const bucket = cadence === 'daily' ? save.dailyBucket : save.weeklyBucket;
+    const prog = bucket.progress[ch.id] ?? 0;
+    const claimed = bucket.claimedIds.includes(ch.id);
+    const complete = prog >= ch.target;
+    const tColor = TIER_COLORS[ch.tier];
+
+    return (
+      <GlassCard
+        key={ch.id}
+        radius={20}
+        borderColor={complete && !claimed ? theme.coinColor : theme.glassBorder}
+        contentStyle={styles.chRow}
+      >
+        <ProgressRing
+          progress={Math.min(1, prog / ch.target)}
+          size={50}
+          strokeWidth={5}
+          color={claimed ? theme.success : tColor}
+        >
+          <Text style={[styles.ringText, { color: theme.textPrimary }]}>
+            {prog}/{ch.target}
+          </Text>
+        </ProgressRing>
+        <View style={{ flex: 1, gap: 2 }}>
+          <View style={styles.titleRow}>
+            <Text style={[styles.itemName, { color: theme.textPrimary }]} numberOfLines={1}>
+              {ch.title}
+            </Text>
+            <View style={[styles.tierBadge, { backgroundColor: `${tColor}20` }]}>
+              <Text style={[styles.tierText, { color: tColor }]}>{ch.tier.toUpperCase()}</Text>
+            </View>
+          </View>
+          <Text style={[styles.itemDesc, { color: theme.textSecondary }]}>{ch.description}</Text>
+          <View style={styles.rewardLine}>
+            <Text style={[styles.xpReward, { color: theme.accentPrimary }]}>+{ch.xpReward} XP</Text>
+            <Text style={[styles.coinReward, { color: theme.coinColor }]}>
+              ● +{ch.coinReward} Coins
+            </Text>
+          </View>
+        </View>
+        {claimed ? (
+          <Text style={[styles.claimedTag, { color: theme.success }]}>CLAIMED</Text>
+        ) : complete ? (
+          <GlassButton
+            label="Claim"
+            compact
+            variant="primary"
+            onPress={() => claimChallenge(cadence, ch.id)}
+          />
+        ) : null}
+      </GlassCard>
+    );
+  };
 
   return (
     <AmbientBackdrop>
@@ -44,117 +110,74 @@ export function ChallengesScreen() {
           styles.scroll,
           {
             paddingTop: Math.max(insets.top + 10, 20),
-            paddingBottom: Math.max(insets.bottom + 24, 34),
+            paddingBottom: Math.max(insets.bottom + 28, 36),
           },
         ]}
       >
         <ScreenHeader
           title="Challenges & Badges"
-          subtitle={`${save.unlockedAchievementIds.length}/${ACHIEVEMENTS.length} unlocked · 100% Offline`}
+          subtitle={`${save.unlockedAchievementIds.length}/${ACHIEVEMENTS.length} unlocked · Low → Extreme`}
+          right={<CoinPill coins={save.coins} />}
         />
 
         {/* Daily Section */}
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Daily Challenges</Text>
           <Text style={[styles.countdown, { color: theme.accentPrimary }]}>
-            Resets in {getDailyResetCountdown()}
+            Resets {getDailyResetCountdown()}
           </Text>
         </View>
-        {dailies.map((ch) => {
-          const prog = save.dailyBucket.progress[ch.id] ?? 0;
-          const claimed = save.dailyBucket.claimedIds.includes(ch.id);
-          const complete = prog >= ch.target;
-          return (
-            <GlassCard key={ch.id} radius={20} contentStyle={styles.chRow}>
-              <ProgressRing progress={prog / ch.target} size={46} strokeWidth={5} color={complete ? theme.success : theme.accentPrimary}>
-                <Text style={[styles.ringText, { color: theme.textPrimary }]}>
-                  {prog}/{ch.target}
-                </Text>
-              </ProgressRing>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.itemName, { color: theme.textPrimary }]}>{ch.title}</Text>
-                <Text style={[styles.itemDesc, { color: theme.textSecondary }]}>
-                  {ch.description} · +{ch.xpReward} XP
-                </Text>
-              </View>
-              {claimed ? (
-                <Text style={[styles.claimedTag, { color: theme.success }]}>CLAIMED</Text>
-              ) : complete ? (
-                <GlassButton
-                  label="Claim"
-                  compact
-                  variant="primary"
-                  onPress={() => claimChallenge('daily', ch.id)}
-                />
-              ) : null}
-            </GlassCard>
-          );
-        })}
+        {dailies.map((ch) => renderChallengeCard('daily', ch))}
 
-        {/* Weekly Section */}
-        <View style={[styles.sectionHeader, { marginTop: 6 }]}>
-          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Weekly Challenges</Text>
-          <Text style={[styles.countdown, { color: theme.fadeWarning }]}>
-            Resets in {getWeeklyResetCountdown()}
-          </Text>
-        </View>
-        {weeklies.map((ch) => {
-          const prog = save.weeklyBucket.progress[ch.id] ?? 0;
-          const claimed = save.weeklyBucket.claimedIds.includes(ch.id);
-          const complete = prog >= ch.target;
-          return (
-            <GlassCard key={ch.id} radius={20} contentStyle={styles.chRow}>
-              <ProgressRing progress={prog / ch.target} size={46} strokeWidth={5} color={complete ? theme.success : theme.fadeWarning}>
-                <Text style={[styles.ringText, { color: theme.textPrimary }]}>
-                  {prog}/{ch.target}
-                </Text>
-              </ProgressRing>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.itemName, { color: theme.textPrimary }]}>{ch.title}</Text>
-                <Text style={[styles.itemDesc, { color: theme.textSecondary }]}>
-                  {ch.description} · +{ch.xpReward} XP
-                </Text>
-              </View>
-              {claimed ? (
-                <Text style={[styles.claimedTag, { color: theme.success }]}>CLAIMED</Text>
-              ) : complete ? (
-                <GlassButton
-                  label="Claim"
-                  compact
-                  variant="primary"
-                  onPress={() => claimChallenge('weekly', ch.id)}
-                />
-              ) : null}
-            </GlassCard>
-          );
-        })}
-
-        {/* Achievements */}
+        {/* Weekly Multi-Day Grinds */}
         <View style={[styles.sectionHeader, { marginTop: 10 }]}>
-          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Achievements</Text>
+          <View>
+            <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Weekly Grinds</Text>
+            <Text style={[styles.sectionSub, { color: theme.textMuted }]}>
+              Built to span multiple days across the week
+            </Text>
+          </View>
+          <Text style={[styles.countdown, { color: theme.coinColor }]}>
+            Resets {getWeeklyResetCountdown()}
+          </Text>
         </View>
+        {weeklies.map((ch) => renderChallengeCard('weekly', ch))}
+
+        {/* 32 Tiered Achievements */}
+        <View style={[styles.sectionHeader, { marginTop: 12 }]}>
+          <View>
+            <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+              Achievements ({ACHIEVEMENTS.length})
+            </Text>
+            <Text style={[styles.sectionSub, { color: theme.textMuted }]}>
+              Up to 100× 7×7 Hard AI victories — massive Coin & XP payouts
+            </Text>
+          </View>
+        </View>
+
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catRow}>
-          {CATS.map((c) => {
-            const active = cat === c.id;
+          {TIER_FILTERS.map((t) => {
+            const active = tier === t.id;
+            const accent = t.id === 'all' ? theme.accentPrimary : TIER_COLORS[t.id];
             return (
               <Pressable
-                key={c.id}
-                onPress={() => setCat(c.id)}
+                key={t.id}
+                onPress={() => setTier(t.id)}
                 style={[
                   styles.catPill,
                   {
-                    backgroundColor: active ? theme.accentPrimary : theme.glassSurface,
-                    borderColor: active ? 'rgba(255,255,255,0.4)' : theme.glassBorder,
+                    backgroundColor: active ? accent : theme.glassSurface,
+                    borderColor: active ? accent : theme.glassBorder,
                   },
                 ]}
               >
                 <Text
                   style={[
                     styles.catText,
-                    { color: active ? theme.accentPrimaryText : theme.textSecondary },
+                    { color: active ? (t.id === 'all' ? theme.accentPrimaryText : '#0B1220') : theme.textSecondary },
                   ]}
                 >
-                  {c.label}
+                  {t.label}
                 </Text>
               </Pressable>
             );
@@ -163,40 +186,51 @@ export function ChallengesScreen() {
 
         {filteredAch.map((def) => {
           const unlocked = save.unlockedAchievementIds.includes(def.id);
-          const val = Math.min(
-            def.target,
-            getAchievementProgressValue(save.stats, save.unlockedAchievementIds.length, def)
+          const rawVal = getAchievementProgressValue(
+            save.stats,
+            save.unlockedAchievementIds.length,
+            def
           );
+          const val = Math.min(def.target, rawVal);
+          const tColor = TIER_COLORS[def.tier];
           return (
             <GlassCard
               key={def.id}
               radius={20}
-              borderColor={unlocked ? theme.success : theme.glassBorder}
+              borderColor={unlocked ? theme.success : def.tier === 'extreme' ? `${tColor}66` : theme.glassBorder}
               contentStyle={styles.chRow}
             >
               <ProgressRing
                 progress={val / def.target}
-                size={46}
+                size={48}
                 strokeWidth={5}
-                color={unlocked ? theme.success : theme.accentPrimary}
+                color={unlocked ? theme.success : tColor}
               >
                 <Ionicons
                   name={def.icon as keyof typeof Ionicons.glyphMap}
                   size={18}
-                  color={unlocked ? theme.success : theme.textSecondary}
+                  color={unlocked ? theme.success : tColor}
                 />
               </ProgressRing>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.itemName, { color: theme.textPrimary }]}>{def.title}</Text>
-                <Text style={[styles.itemDesc, { color: theme.textSecondary }]}>
-                  {def.description}
-                </Text>
+              <View style={{ flex: 1, gap: 2 }}>
+                <View style={styles.titleRow}>
+                  <Text style={[styles.itemName, { color: theme.textPrimary }]} numberOfLines={1}>
+                    {def.title}
+                  </Text>
+                  <View style={[styles.tierBadge, { backgroundColor: `${tColor}20` }]}>
+                    <Text style={[styles.tierText, { color: tColor }]}>{def.tier.toUpperCase()}</Text>
+                  </View>
+                </View>
+                <Text style={[styles.itemDesc, { color: theme.textSecondary }]}>{def.description}</Text>
+                <View style={styles.rewardLine}>
+                  <Text style={[styles.xpReward, { color: theme.accentPrimary }]}>+{def.xpReward} XP</Text>
+                  <Text style={[styles.coinReward, { color: theme.coinColor }]}>
+                    ● +{def.coinReward} Coins
+                  </Text>
+                </View>
               </View>
               <View style={{ alignItems: 'flex-end' }}>
-                <Text style={[styles.xpText, { color: unlocked ? theme.success : theme.accentPrimary }]}>
-                  +{def.xpReward} XP
-                </Text>
-                <Text style={[styles.progText, { color: theme.textMuted }]}>
+                <Text style={[styles.progText, { color: unlocked ? theme.success : theme.textPrimary }]}>
                   {unlocked ? 'DONE' : `${val}/${def.target}`}
                 </Text>
               </View>
@@ -209,18 +243,24 @@ export function ChallengesScreen() {
 }
 
 const styles = StyleSheet.create({
-  scroll: { paddingHorizontal: 18, gap: 10, maxWidth: 520, width: '100%', alignSelf: 'center' },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 },
+  scroll: { paddingHorizontal: 18, gap: 10, maxWidth: 540, width: '100%', alignSelf: 'center' },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 4 },
   sectionTitle: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 17 },
-  countdown: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, fontVariant: ['tabular-nums'] },
+  sectionSub: { fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11.5, marginTop: 1 },
+  countdown: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11.5, fontVariant: ['tabular-nums'] },
   chRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
-  ringText: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 10, fontVariant: ['tabular-nums'] },
-  itemName: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14.5 },
-  itemDesc: { fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, marginTop: 2 },
-  claimedTag: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 10.5, letterSpacing: 0.7 },
+  ringText: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 9.5, fontVariant: ['tabular-nums'] },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  itemName: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, flexShrink: 1 },
+  tierBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
+  tierText: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 8.5, letterSpacing: 0.7 },
+  itemDesc: { fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11.5 },
+  rewardLine: { flexDirection: 'row', gap: 10, marginTop: 2 },
+  xpReward: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 11, fontVariant: ['tabular-nums'] },
+  coinReward: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 11, fontVariant: ['tabular-nums'] },
+  claimedTag: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 10, letterSpacing: 0.7 },
   catRow: { gap: 8, paddingVertical: 2 },
-  catPill: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 99, borderWidth: 1 },
-  catText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12.5 },
-  xpText: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 12, fontVariant: ['tabular-nums'] },
-  progText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 10.5, fontVariant: ['tabular-nums'] },
+  catPill: { paddingHorizontal: 13, paddingVertical: 7, borderRadius: 99, borderWidth: 1 },
+  catText: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 11.5 },
+  progText: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 11.5, fontVariant: ['tabular-nums'] },
 });

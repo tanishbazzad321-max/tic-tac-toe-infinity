@@ -222,7 +222,7 @@ export function SettingsScreen() {
           <Ionicons name="infinite" size={26} color={theme.accentPrimary} />
           <Text style={[styles.appName, { color: theme.textPrimary }]}>Tic Tac Toe Infinity</Text>
           <Text style={[styles.appMeta, { color: theme.textSecondary }]}>
-            v1.0.0 · 100% Free · Zero Ads · Zero Login · Offline First
+            v1.1.0 · 100% Free · Zero Ads · Zero Login · Offline First
           </Text>
         </GlassCard>
       </ScrollView>

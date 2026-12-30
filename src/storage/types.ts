@@ -27,13 +27,18 @@ export interface PlayerStats {
   classicWins: number;
   infiniteWins: number;
   bigBoardWins: number;
+  grid5Wins: number;
   grid7Wins: number;
+  grid7Matches: number;
   aiEasyWins: number;
   aiMediumWins: number;
   aiHardWins: number;
+  aiHard5Wins: number;
+  aiHard7Wins: number;
   fadesTriggered: number;
   currentStreak: number;
   bestStreak: number;
+  totalCoinsEarned: number;
 }
 
 export interface MatchRecord {
@@ -46,6 +51,8 @@ export interface MatchRecord {
   outcome: 'win' | 'loss' | 'draw';
   moveCount: number;
   xpEarned: number;
+  coinsEarned: number;
+  stake?: number;
 }
 
 export interface ChallengeProgressBucket {
@@ -67,6 +74,7 @@ export interface GameDefaults {
   size: BoardSize;
   opponent: OpponentType;
   difficulty: AiDifficulty;
+  stake: number;
 }
 
 export interface UserSettings {
@@ -84,9 +92,13 @@ export interface SaveDataV1 {
   hasSeenIntro: boolean;
   profile: PlayerProfile;
   xp: number;
+  /** Free in-game Infinity Coins earned strictly via matches, challenges & achievements. */
+  coins: number;
+  /** Cosmetics unlocked by spending free Infinity Coins in the Vault. */
+  purchasedCosmeticIds: string[];
   stats: PlayerStats;
   unlockedAchievementIds: string[];
-  /** Idempotent match completion ledger so the same match can never award XP twice. */
+  /** Idempotent match completion ledger so the same match can never award XP/coins twice. */
   processedMatchIds: string[];
   dailyBucket: ChallengeProgressBucket;
   weeklyBucket: ChallengeProgressBucket;
@@ -104,4 +116,6 @@ export interface MatchCompletionInput {
   outcome: 'win' | 'loss' | 'draw';
   moveCount: number;
   fadesTriggered: number;
+  /** Optional friendly coin stake (0 for free match). */
+  stake?: number;
 }

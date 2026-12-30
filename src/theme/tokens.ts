@@ -6,29 +6,29 @@ export interface ThemeTokens {
   tagline: string;
   isDark: boolean;
   isAmoled: boolean;
-  /** Preview swatch dots shown in Theme Selector & Cosmetics. */
+  /** Preview swatch dots shown in Theme Selector & Vault. */
   swatches: [string, string, string];
-  /** Background linear gradient stops. */
+  /** Clean architectural background gradient stops (no aurora blobs). */
   backdropGradient: [string, string, string];
-  /** Soft floating aurora orb colors rendered behind glass layers. */
-  backdropMesh: [string, string, string, string];
-  /** Translucent tint for glass cards, headers, sheets. */
+  /** Optional hairline subtle grid/accent tint for architectural backdrop depth. */
+  backdropRuleColor: string;
+  /** Translucent frosted fill for glass cards, headers, sheets. */
   glassSurface: string;
-  /** Elevated glass tint for hero cards and active pills. */
+  /** Elevated glass tint for hero cards, active pills, and modal panels. */
   glassSurfaceElevated: string;
   /** Recessed/beveled surface for empty board tiles and inputs. */
   glassTile: string;
-  /** Outer 1px specular rim border. */
+  /** Crisp 1px outer rim border. */
   glassBorder: string;
-  /** Bright top-left inner highlight simulating physical glass thickness. */
+  /** Bright top-edge hairline highlight simulating cut glass thickness. */
   glassHighlight: string;
-  /** Color-tinted ambient shadow (never harsh pure black on light themes). */
+  /** Soft neutral/subtle elevation shadow. */
   glassShadow: string;
   /** expo-blur intensity level. */
   blurIntensity: number;
   /** expo-blur tint mode. */
   blurTint: 'light' | 'dark';
-  /** Solid approximate surface color used for WCAG contrast testing & fallbacks. */
+  /** Solid approximate surface color used for WCAG AA contrast verification. */
   effectiveSurfaceHex: string;
   textPrimary: string;
   textSecondary: string;
@@ -39,6 +39,9 @@ export interface ThemeTokens {
   accentOSoft: string;
   accentPrimary: string;
   accentPrimaryText: string;
+  /** Coin / currency accent tuned to each theme. */
+  coinColor: string;
+  coinSoft: string;
   winGlow: string;
   fadeWarning: string;
   fadeWarningBg: string;

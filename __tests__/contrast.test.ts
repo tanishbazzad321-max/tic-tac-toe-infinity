@@ -101,9 +101,30 @@ describe('Offline Progression, Idempotency & Backup Codec', () => {
 
     const first = claimChallengeReward(save, 'daily', ch.id, now);
     expect(first.claimedXp).toBe(ch.xpReward);
+    expect(first.claimedCoins).toBe(ch.coinReward);
     const second = claimChallengeReward(first.save, 'daily', ch.id, now);
     expect(second.claimedXp).toBe(0);
+    expect(second.claimedCoins).toBe(0);
     expect(getLevelInfo(first.save.xp).level).toBeGreaterThanOrEqual(1);
+  });
+
+  it('tracks Infinity Coins, Medium AI payouts, stake outcomes, and Vault coin purchases', () => {
+    const base = createDefaultSaveData();
+    const medWin = recordCompletedMatch(base, {
+      matchId: 'med-1',
+      mode: 'infinite',
+      size: 3,
+      opponent: 'ai',
+      difficulty: 'medium',
+      outcome: 'win',
+      moveCount: 7,
+      fadesTriggered: 2,
+      stake: 25,
+    });
+    expect(medWin.coinsEarned).toBe(40);
+    expect(medWin.stakeDelta).toBe(25);
+    expect(medWin.save.stats.aiMediumWins).toBe(1);
+    expect(medWin.save.coins).toBeGreaterThan(base.coins);
   });
 
   it('round-trips Save Codes and rejects tampered payloads', () => {

@@ -12,10 +12,14 @@ export type QuickEmoteId = (typeof QUICK_EMOTES)[number]['id'];
 
 export const TURN_TIMER_SECONDS = 30;
 export const RECONNECT_GRACE_SECONDS = 45;
+export const ROOM_STAKE_OPTIONS = [0, 25, 50, 100, 250] as const;
 
 export interface OnlineRoom {
   id: string;
   code: string;
+  roomName: string;
+  isPublic: boolean;
+  coinStake: number;
   hostUid: string;
   guestUid: string | null;
   mode: GameMode;
@@ -30,6 +34,7 @@ export interface OnlineMatchRow {
   room_id: string;
   player_x_uid: string;
   player_o_uid: string;
+  coin_stake: number;
   state: GameState;
   move_seq: number;
   turn_deadline: string;

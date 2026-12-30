@@ -9,6 +9,7 @@ export default function GameRoute() {
     size?: string;
     opponent?: string;
     difficulty?: string;
+    stake?: string;
   }>();
 
   const mode: GameMode = params.mode === 'classic' ? 'classic' : 'infinite';
@@ -22,6 +23,7 @@ export default function GameRoute() {
       : params.difficulty === 'medium'
         ? 'medium'
         : 'hard';
+  const parsedStake = Math.max(0, Math.floor(Number(params.stake) || 0));
 
   return (
     <GameScreen
@@ -29,6 +31,7 @@ export default function GameRoute() {
       initialSize={size}
       initialOpponent={opponent}
       initialDifficulty={difficulty}
+      initialStake={parsedStake}
     />
   );
 }

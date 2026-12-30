@@ -32,6 +32,7 @@ interface GameScreenProps {
   initialSize: BoardSize;
   initialOpponent: OpponentType;
   initialDifficulty: AiDifficulty;
+  initialStake?: number;
 }
 
 export function GameScreen({
@@ -39,6 +40,7 @@ export function GameScreen({
   initialSize,
   initialOpponent,
   initialDifficulty,
+  initialStake = 0,
 }: GameScreenProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -50,6 +52,7 @@ export function GameScreen({
     size: initialMode === 'classic' ? (3 as BoardSize) : initialSize,
     opponent: initialOpponent,
     difficulty: initialDifficulty,
+    stake: Math.min(initialStake, save.coins),
   });
 
   // Synchronously initialized before first render so 5x5 & 7x7 boards render cleanly on frame 1!
@@ -60,6 +63,8 @@ export function GameScreen({
   const [aiThinking, setAiThinking] = useState(false);
   const [showResult, setShowResult] = useState(false);
   const [lastXp, setLastXp] = useState(0);
+  const [lastCoins, setLastCoins] = useState(0);
+  const [lastStakeDelta, setLastStakeDelta] = useState(0);
   const [setupOpen, setSetupOpen] = useState(false);
   const [matchId, setMatchId] = useState(() => `m-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
   const fadesInMatchRef = useRef(0);
@@ -97,12 +102,15 @@ export function GameScreen({
         outcome,
         moveCount: finalState.moveCount,
         fadesTriggered: fadesInMatchRef.current,
+        stake: config.opponent === 'ai' ? config.stake : 0,
       });
 
       setLastXp(res.xpEarned);
+      setLastCoins(res.coinsEarned);
+      setLastStakeDelta(res.stakeDelta);
       setTimeout(() => setShowResult(true), finalState.status === 'won' ? 650 : 250);
     },
-    [completeMatch, config.difficulty, config.opponent, matchId]
+    [completeMatch, config.difficulty, config.opponent, config.stake, matchId]
   );
 
   const commitMove = useCallback(
@@ -172,6 +180,8 @@ export function GameScreen({
       setMatchId(`m-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
       recordedMatchRef.current = null;
       setLastXp(0);
+      setLastCoins(0);
+      setLastStakeDelta(0);
       setConfig(nextConfig);
       setGameState(
         createInitialState({
@@ -370,6 +380,8 @@ export function GameScreen({
         opponent={config.opponent}
         moveCount={gameState.moveCount}
         xpEarned={lastXp}
+        coinsEarned={lastCoins}
+        stakeDelta={lastStakeDelta}
         onRematch={() => startNewRound(config, true)}
         onChangeSetup={() => {
           setShowResult(false);
@@ -385,6 +397,8 @@ export function GameScreen({
         initialSize={config.size}
         initialOpponent={config.opponent}
         initialDifficulty={config.difficulty}
+        initialStake={config.stake}
+        availableCoins={save.coins}
         onLaunch={(next) => {
           updateSettings({ defaults: next });
           if (next.opponent === 'online') {

@@ -13,13 +13,19 @@ function hashString(input: string): number {
   return h >>> 0;
 }
 
-function pickDeterministic<T>(pool: T[], count: number, seedKey: string): T[] {
-  const scored = pool.map((item, idx) => ({
+function pickFromTier<T extends { tier: string }>(
+  pool: T[],
+  tier: string,
+  count: number,
+  seedKey: string
+): T[] {
+  const filtered = pool.filter((item) => item.tier === tier);
+  const scored = filtered.map((item, idx) => ({
     item,
-    score: hashString(`${seedKey}:${idx}`),
+    score: hashString(`${seedKey}:${tier}:${idx}`),
   }));
   scored.sort((a, b) => a.score - b.score);
-  return scored.slice(0, Math.min(count, pool.length)).map((s) => s.item);
+  return scored.slice(0, Math.min(count, scored.length)).map((s) => s.item);
 }
 
 export function getLocalDayKey(date: Date = new Date()): string {
@@ -37,12 +43,26 @@ export function getLocalWeekKey(date: Date = new Date()): string {
   return `W-${getLocalDayKey(copy)}`;
 }
 
+/**
+ * Seeds 4 daily challenges spanning Low -> Medium (coin farm) -> High difficulty.
+ */
 export function getSeededDailyChallenges(dayKey: string = getLocalDayKey()): ChallengeTemplate[] {
-  return pickDeterministic(DAILY_CHALLENGE_POOL, 3, `daily:${dayKey}`);
+  return [
+    ...pickFromTier(DAILY_CHALLENGE_POOL, 'low', 1, `daily:${dayKey}`),
+    ...pickFromTier(DAILY_CHALLENGE_POOL, 'medium', 2, `daily:${dayKey}`),
+    ...pickFromTier(DAILY_CHALLENGE_POOL, 'high', 1, `daily:${dayKey}`),
+  ];
 }
 
+/**
+ * Seeds 4 multi-day / week-long challenges spanning Medium -> High -> Extreme!
+ */
 export function getSeededWeeklyChallenges(weekKey: string = getLocalWeekKey()): ChallengeTemplate[] {
-  return pickDeterministic(WEEKLY_CHALLENGE_POOL, 3, `weekly:${weekKey}`);
+  return [
+    ...pickFromTier(WEEKLY_CHALLENGE_POOL, 'medium', 1, `weekly:${weekKey}`),
+    ...pickFromTier(WEEKLY_CHALLENGE_POOL, 'high', 2, `weekly:${weekKey}`),
+    ...pickFromTier(WEEKLY_CHALLENGE_POOL, 'extreme', 1, `weekly:${weekKey}`),
+  ];
 }
 
 export function getDailyResetCountdown(now: Date = new Date()): string {
